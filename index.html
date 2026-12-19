@@ -185,16 +185,16 @@
       max-width: 420px;
       background: #fff;
       border-radius: 26px;
-      padding: 34px 24px;
+      padding: 36px 24px;
       text-align: center;
       opacity: 0;
       transform: scale(0.92);
-      transition: opacity 0.45s ease, transform 0.45s ease;
+      transition: opacity 0.55s ease, transform 0.55s ease;
     }
     .reveal-card.show { opacity: 1; transform: scale(1); }
 
-    .reveal-title { font-size: 2.3rem; font-weight: 900; margin: 0 0 12px; letter-spacing: 0.04em; }
-    .reveal-msg { font-size: 1.25rem; line-height: 1.45; margin: 0; color: var(--ink); font-weight: 600; }
+    .reveal-title { font-size: 2.5rem; font-weight: 900; margin: 0; letter-spacing: 0.04em; }
+    .reveal-msg { font-size: 1.4rem; line-height: 1.5; margin: 0; color: var(--ink); font-weight: 600; }
     .girl-accent { color: var(--pink); }
     .boy-accent { color: var(--blue); }
 
@@ -267,10 +267,10 @@
 
   <div id="revealOverlay" class="reveal-overlay hidden">
     <div id="revealCard" class="reveal-card">
-      <p id="revealTitle" class="reveal-title"></p>
-      <p id="revealMsg" class="reveal-msg"></p>
+      <p id="revealTitle" class="reveal-title hidden"></p>
+      <p id="revealMsg" class="reveal-msg hidden"></p>
       <button id="revealNextBtn" type="button" class="primary-btn hidden" style="margin-top:22px" onclick="advanceReveal()">Próxima mensagem</button>
-      <button id="revealCloseBtn" type="button" class="secondary-btn hidden" style="margin-top:10px" onclick="closeReveal()">Ver tabuleiro</button>
+      <button id="revealCloseBtn" type="button" class="secondary-btn hidden" style="margin-top:22px" onclick="closeReveal()">Ver tabuleiro</button>
     </div>
   </div>
 
@@ -304,6 +304,14 @@
     let isPointerDown = false;
     let revealSteps = [];
     let revealIndex = 0;
+    let revealTimer = null;
+
+    function clearRevealTimers() {
+      if (revealTimer) {
+        clearTimeout(revealTimer);
+        revealTimer = null;
+      }
+    }
 
     function defaultMessages(gender, name) {
       const cleanName = (name || '').trim();
@@ -404,6 +412,7 @@
     }
 
     function openConfig() {
+      clearRevealTimers();
       history.replaceState(null, '', window.location.pathname);
       document.getElementById('revealOverlay').classList.add('hidden');
       document.getElementById('gameView').classList.add('hidden');
@@ -451,6 +460,7 @@
     }
 
     function startGame(cfg) {
+      clearRevealTimers();
       activeConfig = cfg;
       gameWon = false;
       revealedCells = new Set();
@@ -586,20 +596,28 @@
 
       document.getElementById('gameStatus').textContent = 'Sequência completa! Preparando a revelação...';
 
-      setTimeout(() => {
+      clearRevealTimers();
+      revealTimer = setTimeout(() => {
         const isGirl = activeConfig.gender === 'girl';
         const genderWord = isGirl ? 'MENINA!' : 'MENINO!';
-        revealSteps = [{ title: genderWord, msg: activeConfig.msg1, isGirl }];
+
+        revealSteps = [
+          { title: genderWord, msg: '', isGirl, duration: 2200 },
+          { title: '', msg: activeConfig.msg1, isGirl, duration: 3400 }
+        ];
+
         if (activeConfig.qty === 2 && activeConfig.msg2) {
-          revealSteps.push({ title: genderWord, msg: activeConfig.msg2, isGirl });
+          revealSteps.push({ title: '', msg: activeConfig.msg2, isGirl, duration: 3800 });
         }
+
         revealIndex = 0;
-        showRevealStep();
         launchConfetti(isGirl);
+        showRevealStep();
       }, 1250);
     }
 
     function showRevealStep() {
+      clearRevealTimers();
       const step = revealSteps[revealIndex];
       const overlay = document.getElementById('revealOverlay');
       const card = document.getElementById('revealCard');
@@ -609,18 +627,34 @@
       const closeBtn = document.getElementById('revealCloseBtn');
 
       overlay.classList.remove('hidden');
+      nextBtn.classList.add('hidden');
+      closeBtn.classList.add('hidden');
       card.classList.remove('show');
 
-      setTimeout(() => {
+      revealTimer = setTimeout(() => {
         title.textContent = step.title;
         title.className = `reveal-title ${step.isGirl ? 'girl-accent' : 'boy-accent'}`;
+        title.classList.toggle('hidden', !step.title);
+
         msg.textContent = step.msg;
+        msg.className = 'reveal-msg';
+        msg.classList.toggle('hidden', !step.msg);
+
+        card.classList.add('show');
 
         const hasMore = revealIndex < revealSteps.length - 1;
-        nextBtn.classList.toggle('hidden', !hasMore);
-        closeBtn.classList.toggle('hidden', hasMore);
-        card.classList.add('show');
-      }, 180);
+        if (hasMore) {
+          revealTimer = setTimeout(() => {
+            card.classList.remove('show');
+            revealTimer = setTimeout(() => {
+              revealIndex++;
+              showRevealStep();
+            }, 420);
+          }, step.duration);
+        } else {
+          closeBtn.classList.remove('hidden');
+        }
+      }, 220);
     }
 
     function advanceReveal() {
@@ -631,6 +665,7 @@
     }
 
     function closeReveal() {
+      clearRevealTimers();
       document.getElementById('revealOverlay').classList.add('hidden');
     }
 
